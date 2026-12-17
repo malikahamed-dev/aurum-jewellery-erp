@@ -1,0 +1,926 @@
+// Aurum Jewellery ERP — relational schema
+// PostgreSQL. All money and weight columns use NUMERIC, never floating point.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum LocationType {
+  CENTRAL_WAREHOUSE
+  BRANCH
+}
+
+enum BranchType {
+  RETAIL
+  WHOLESALE
+  HYBRID
+}
+
+enum LocationStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PartyType {
+  INDIVIDUAL
+  BUSINESS
+}
+
+enum MetalType {
+  GOLD
+  SILVER
+  PLATINUM
+}
+
+enum MakingType {
+  PERCENT
+  PER_GRAM
+  FLAT
+}
+
+enum StockKind {
+  PIECE
+  METAL_LOT
+  STONE_LOT
+}
+
+enum StockBucket {
+  AVAILABLE
+  RESERVED
+  IN_TRANSIT
+  QUARANTINE
+  DAMAGED
+  WIP
+  AT_REPAIR
+}
+
+enum ItemLifecycle {
+  IN_STOCK
+  SOLD
+  RETURNED
+  SCRAPPED
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE_RECEIPT
+  SALE
+  SALES_RETURN
+  TRANSFER_RESERVE
+  TRANSFER_RELEASE
+  TRANSFER_DISPATCH
+  TRANSFER_RECEIVE
+  TRANSFER_REJECT
+  ADJUSTMENT
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum GrnStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+enum TransferStatus {
+  REQUESTED
+  ALLOCATED
+  DISPATCHED
+  PARTIALLY_RECEIVED
+  COMPLETED
+  CANCELLED
+}
+
+enum SalesChannel {
+  RETAIL
+  WHOLESALE
+}
+
+enum OrderStatus {
+  QUOTATION
+  CONFIRMED
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum PaymentType {
+  CUSTOMER_RECEIPT
+  SUPPLIER_PAYMENT
+  REFUND
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  CHEQUE
+}
+
+enum PaymentStatus {
+  COMPLETED
+  VOID
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  slug        String           @unique
+  description String?
+  isSystem    Boolean          @default(false)
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  module      String
+  action      String
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  phone        String?
+  designation  String?
+  status       UserStatus     @default(ACTIVE)
+  roleId       String
+  role         Role           @relation(fields: [roleId], references: [id])
+  allLocations Boolean        @default(false)
+  locations    UserLocation[]
+  sessions     Session[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([roleId])
+}
+
+model UserLocation {
+  userId     String
+  locationId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, locationId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ───────────────────────────── Organisation & locations ─────────────────────────────
+
+model Location {
+  id          String         @id @default(cuid())
+  code        String         @unique
+  name        String
+  type        LocationType
+  branchType  BranchType?
+  address     String?
+  city        String?
+  state       String?
+  pincode     String?
+  phone       String?
+  email       String?
+  gstin       String?
+  managerName String?
+  status      LocationStatus @default(ACTIVE)
+  isPrimary   Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  users          UserLocation[]
+  stockBalances  StockBalance[]
+  movementLines  StockMovementLine[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
+  transfersFrom  StockTransfer[]     @relation("TransferFrom")
+  transfersTo    StockTransfer[]     @relation("TransferTo")
+  invoices       SalesInvoice[]
+  orders         SalesOrder[]
+  payments       Payment[]
+  salesReturns   SalesReturn[]
+}
+
+model DocumentSequence {
+  key        String   @id
+  prefix     String
+  nextNumber Int      @default(1)
+  updatedAt  DateTime @updatedAt
+}
+
+// ───────────────────────────── Parties ─────────────────────────────
+
+model Party {
+  id        String    @id @default(cuid())
+  type      PartyType @default(INDIVIDUAL)
+  name      String
+  phone     String?
+  email     String?
+  gstin     String?
+  pan       String?
+  address   String?
+  city      String?
+  state     String?
+  pincode   String?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  customerProfile CustomerProfile?
+  dealerProfile   DealerProfile?
+  supplierProfile SupplierProfile?
+  purchaseOrders  PurchaseOrder[]  @relation("SupplierPO")
+  salesOrders     SalesOrder[]
+  invoices        SalesInvoice[]
+  payments        Payment[]
+
+  @@index([name])
+  @@index([phone])
+}
+
+model CustomerProfile {
+  id          String   @id @default(cuid())
+  partyId     String   @unique
+  party       Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  creditLimit Decimal  @default(0) @db.Decimal(14, 2)
+  creditDays  Int      @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DealerProfile {
+  id          String   @id @default(cuid())
+  partyId     String   @unique
+  party       Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  firmName    String?
+  priceTier   String   @default("STANDARD")
+  discountPct Decimal  @default(0) @db.Decimal(5, 2)
+  creditLimit Decimal  @default(0) @db.Decimal(14, 2)
+  creditDays  Int      @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SupplierProfile {
+  id               String   @id @default(cuid())
+  partyId          String   @unique
+  party            Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  category         String?
+  paymentTermsDays Int      @default(0)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// ───────────────────────────── Catalog & pricing ─────────────────────────────
+
+model Category {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  slug        String          @unique
+  description String?
+  hsnCode     String          @default("7113")
+  gstRate     Decimal         @default(3) @db.Decimal(5, 2)
+  designs     ProductDesign[]
+  createdAt   DateTime        @default(now())
+}
+
+model ProductDesign {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  name        String
+  categoryId  String
+  category    Category         @relation(fields: [categoryId], references: [id])
+  collection  String?
+  description String?
+  imageKey    String           @default("ring")
+  makingType  MakingType       @default(PERCENT)
+  makingValue Decimal          @default(12) @db.Decimal(12, 2)
+  wastagePct  Decimal          @default(0) @db.Decimal(5, 2)
+  isActive    Boolean          @default(true)
+  variants    ProductVariant[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([categoryId])
+}
+
+model ProductVariant {
+  id           String              @id @default(cuid())
+  designId     String
+  design       ProductDesign       @relation(fields: [designId], references: [id])
+  sku          String              @unique
+  metalType    MetalType           @default(GOLD)
+  purity       String
+  fineness     Int
+  size         String?
+  stoneSummary String?
+  makingType   MakingType          @default(PERCENT)
+  makingValue  Decimal             @default(12) @db.Decimal(12, 2)
+  wastagePct   Decimal             @default(0) @db.Decimal(5, 2)
+  reorderLevel Int                 @default(2)
+  isActive     Boolean             @default(true)
+  items        InventoryItem[]
+  poLines      PurchaseOrderLine[]
+  grnLines     GoodsReceiptLine[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([designId])
+}
+
+model MetalRate {
+  id            String    @id @default(cuid())
+  metalType     MetalType
+  purity        String
+  fineness      Int
+  ratePerGram   Decimal   @db.Decimal(14, 2)
+  effectiveFrom DateTime  @default(now())
+  source        String    @default("Manual")
+  createdAt     DateTime  @default(now())
+
+  @@index([metalType, purity, effectiveFrom])
+}
+
+// ───────────────────────────── Stock objects ─────────────────────────────
+
+model StockObject {
+  id            String              @id @default(cuid())
+  kind          StockKind
+  item          InventoryItem?
+  metalLot      MetalLot?
+  stoneLot      StoneLot?
+  balances      StockBalance[]
+  movementLines StockMovementLine[]
+  transferLines StockTransferLine[]
+  invoiceLines  SalesInvoiceLine[]
+  orderLines    SalesOrderLine[]
+  returnLines   SalesReturnLine[]
+  createdAt     DateTime            @default(now())
+
+  @@index([kind])
+}
+
+model InventoryItem {
+  id               String            @id
+  stockObject      StockObject       @relation(fields: [id], references: [id], onDelete: Cascade)
+  itemCode         String            @unique
+  barcode          String            @unique
+  variantId        String
+  variant          ProductVariant    @relation(fields: [variantId], references: [id])
+  metalType        MetalType
+  purity           String
+  fineness         Int
+  grossWeight      Decimal           @db.Decimal(12, 3)
+  netWeight        Decimal           @db.Decimal(12, 3)
+  stoneWeight      Decimal           @default(0) @db.Decimal(12, 3)
+  otherDeduction   Decimal           @default(0) @db.Decimal(12, 3)
+  stoneValue       Decimal           @default(0) @db.Decimal(14, 2)
+  hallmarkNo       String?
+  huid             String?           @unique
+  certificateNo    String?
+  description      String?
+  imageKey         String?
+  costPurchase     Decimal           @default(0) @db.Decimal(14, 2)
+  costMaking       Decimal           @default(0) @db.Decimal(14, 2)
+  costStone        Decimal           @default(0) @db.Decimal(14, 2)
+  costOther        Decimal           @default(0) @db.Decimal(14, 2)
+  totalCost        Decimal           @default(0) @db.Decimal(14, 2)
+  acquiredAt       DateTime
+  lifecycleStatus  ItemLifecycle     @default(IN_STOCK)
+  conditionNote    String?
+  stones           ItemStone[]
+  goodsReceiptLine GoodsReceiptLine?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([variantId])
+}
+
+model ItemStone {
+  id            String        @id @default(cuid())
+  itemId        String
+  item          InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  stoneType     String
+  quantity      Int           @default(1)
+  caratWeight   Decimal       @db.Decimal(10, 3)
+  color         String?
+  clarity       String?
+  cut           String?
+  certificateNo String?
+  value         Decimal       @default(0) @db.Decimal(14, 2)
+
+  @@index([itemId])
+}
+
+model MetalLot {
+  id          String      @id
+  stockObject StockObject @relation(fields: [id], references: [id], onDelete: Cascade)
+  lotCode     String      @unique
+  metalType   MetalType
+  purity      String
+  fineness    Int
+  costPerGram Decimal     @db.Decimal(14, 2)
+  totalCost   Decimal     @db.Decimal(14, 2)
+  acquiredAt  DateTime
+  notes       String?
+  createdAt   DateTime    @default(now())
+}
+
+model StoneLot {
+  id            String      @id
+  stockObject   StockObject @relation(fields: [id], references: [id], onDelete: Cascade)
+  lotCode       String      @unique
+  stoneType     String
+  shape         String?
+  color         String?
+  clarity       String?
+  cut           String?
+  certificateNo String?
+  costPerCarat  Decimal     @db.Decimal(14, 2)
+  totalCost     Decimal     @db.Decimal(14, 2)
+  acquiredAt    DateTime
+  notes         String?
+  createdAt     DateTime    @default(now())
+}
+
+model StockBalance {
+  id            String      @id @default(cuid())
+  stockObjectId String
+  stockObject   StockObject @relation(fields: [stockObjectId], references: [id], onDelete: Cascade)
+  locationId    String
+  location      Location    @relation(fields: [locationId], references: [id])
+  bucket        StockBucket
+  quantity      Decimal     @default(0) @db.Decimal(14, 3)
+  netWeight     Decimal     @default(0) @db.Decimal(14, 3)
+  fineWeight    Decimal     @default(0) @db.Decimal(14, 3)
+  carats        Decimal     @default(0) @db.Decimal(14, 3)
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([stockObjectId, locationId, bucket])
+  @@index([locationId, bucket])
+}
+
+model StockMovement {
+  id            String              @id @default(cuid())
+  movementNo    String              @unique
+  type          StockMovementType
+  businessDate  DateTime
+  postedAt      DateTime            @default(now())
+  createdById   String?
+  referenceType String?
+  referenceId   String?
+  notes         String?
+  lines         StockMovementLine[]
+
+  @@index([businessDate])
+  @@index([referenceType, referenceId])
+}
+
+model StockMovementLine {
+  id              String        @id @default(cuid())
+  movementId      String
+  movement        StockMovement @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  stockObjectId   String
+  stockObject     StockObject   @relation(fields: [stockObjectId], references: [id])
+  locationId      String
+  location        Location      @relation(fields: [locationId], references: [id])
+  bucket          StockBucket
+  quantityDelta   Decimal       @default(0) @db.Decimal(14, 3)
+  netWeightDelta  Decimal       @default(0) @db.Decimal(14, 3)
+  fineWeightDelta Decimal       @default(0) @db.Decimal(14, 3)
+  caratsDelta     Decimal       @default(0) @db.Decimal(14, 3)
+  transferLineId  String?
+
+  @@index([stockObjectId, locationId, bucket])
+  @@index([movementId])
+}
+
+// ───────────────────────────── Purchasing ─────────────────────────────
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  orderNo      String              @unique
+  supplierId   String
+  supplier     Party               @relation("SupplierPO", fields: [supplierId], references: [id])
+  locationId   String
+  location     Location            @relation(fields: [locationId], references: [id])
+  status       PurchaseOrderStatus @default(DRAFT)
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  notes        String?
+  subtotal     Decimal             @default(0) @db.Decimal(14, 2)
+  taxAmount    Decimal             @default(0) @db.Decimal(14, 2)
+  totalAmount  Decimal             @default(0) @db.Decimal(14, 2)
+  amountPaid   Decimal             @default(0) @db.Decimal(14, 2)
+  createdById  String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  lines        PurchaseOrderLine[]
+  receipts     GoodsReceipt[]
+  payments     Payment[]
+
+  @@index([supplierId])
+  @@index([locationId, status])
+}
+
+model PurchaseOrderLine {
+  id                   String             @id @default(cuid())
+  purchaseOrderId      String
+  purchaseOrder        PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  variantId            String?
+  variant              ProductVariant?    @relation(fields: [variantId], references: [id])
+  description          String
+  metalType            MetalType          @default(GOLD)
+  purity               String
+  fineness             Int
+  purityLabel          String?
+  quantity             Int                @default(1)
+  estimatedGrossWeight Decimal            @db.Decimal(12, 3)
+  estimatedNetWeight   Decimal            @db.Decimal(12, 3)
+  ratePerGram          Decimal            @db.Decimal(14, 2)
+  makingType           MakingType         @default(PERCENT)
+  makingValue          Decimal            @default(0) @db.Decimal(12, 2)
+  wastagePct           Decimal            @default(0) @db.Decimal(5, 2)
+  stoneValuePerPiece   Decimal            @default(0) @db.Decimal(14, 2)
+  gstRate              Decimal            @default(3) @db.Decimal(5, 2)
+  lineTotal            Decimal            @default(0) @db.Decimal(14, 2)
+  receivedQty          Int                @default(0)
+  grnLines             GoodsReceiptLine[]
+}
+
+model GoodsReceipt {
+  id                  String             @id @default(cuid())
+  grnNo               String             @unique
+  purchaseOrderId     String
+  purchaseOrder       PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id])
+  locationId          String
+  location            Location           @relation(fields: [locationId], references: [id])
+  status              GrnStatus          @default(DRAFT)
+  receivedDate        DateTime           @default(now())
+  supplierInvoiceNo   String?
+  supplierInvoiceDate DateTime?
+  notes               String?
+  createdById         String?
+  postedById          String?
+  postedAt            DateTime?
+  createdAt           DateTime           @default(now())
+  lines               GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+  @@index([locationId, status])
+}
+
+model GoodsReceiptLine {
+  id                  String             @id @default(cuid())
+  grnId               String
+  grn                 GoodsReceipt       @relation(fields: [grnId], references: [id], onDelete: Cascade)
+  purchaseOrderLineId String?
+  purchaseOrderLine   PurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id])
+  variantId           String?
+  variant             ProductVariant?    @relation(fields: [variantId], references: [id])
+  itemId              String?            @unique
+  item                InventoryItem?     @relation(fields: [itemId], references: [id])
+  description         String
+  metalType           MetalType
+  purity              String
+  fineness            Int
+  quantity            Int                @default(1)
+  grossWeight         Decimal            @db.Decimal(12, 3)
+  netWeight           Decimal            @db.Decimal(12, 3)
+  stoneWeight         Decimal            @default(0) @db.Decimal(12, 3)
+  otherDeduction      Decimal            @default(0) @db.Decimal(12, 3)
+  ratePerGram         Decimal            @db.Decimal(14, 2)
+  makingCost          Decimal            @default(0) @db.Decimal(14, 2)
+  stoneCost           Decimal            @default(0) @db.Decimal(14, 2)
+  otherCost           Decimal            @default(0) @db.Decimal(14, 2)
+  lineTotal           Decimal            @db.Decimal(14, 2)
+  hallmarkNo          String?
+  huid                String?
+  certificateNo       String?
+  createdAt           DateTime           @default(now())
+
+  @@index([grnId])
+}
+
+// ───────────────────────────── Stock transfers ─────────────────────────────
+
+model StockTransfer {
+  id             String              @id @default(cuid())
+  transferNo     String              @unique
+  fromLocationId String
+  fromLocation   Location            @relation("TransferFrom", fields: [fromLocationId], references: [id])
+  toLocationId   String
+  toLocation     Location            @relation("TransferTo", fields: [toLocationId], references: [id])
+  status         TransferStatus      @default(REQUESTED)
+  requestedById  String?
+  requestedAt    DateTime            @default(now())
+  approvedById   String?
+  approvedAt     DateTime?
+  dispatchedById String?
+  dispatchedAt   DateTime?
+  receivedById   String?
+  receivedAt     DateTime?
+  carrier        String?
+  trackingNo     String?
+  notes          String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  lines          StockTransferLine[]
+
+  @@index([fromLocationId, status])
+  @@index([toLocationId, status])
+}
+
+model StockTransferLine {
+  id            String        @id @default(cuid())
+  transferId    String
+  transfer      StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  stockObjectId String
+  stockObject   StockObject   @relation(fields: [stockObjectId], references: [id])
+  requestedQty  Decimal       @default(1) @db.Decimal(14, 3)
+  dispatchedQty Decimal       @default(0) @db.Decimal(14, 3)
+  receivedQty   Decimal       @default(0) @db.Decimal(14, 3)
+  rejectedQty   Decimal       @default(0) @db.Decimal(14, 3)
+  note          String?
+  createdAt     DateTime      @default(now())
+
+  @@index([transferId])
+  @@index([stockObjectId])
+}
+
+// ───────────────────────────── Sales ─────────────────────────────
+
+model SalesOrder {
+  id                   String           @id @default(cuid())
+  orderNo              String           @unique
+  channel              SalesChannel     @default(WHOLESALE)
+  partyId              String
+  party                Party            @relation(fields: [partyId], references: [id])
+  locationId           String
+  location             Location         @relation(fields: [locationId], references: [id])
+  status               OrderStatus      @default(QUOTATION)
+  orderDate            DateTime         @default(now())
+  validUntil           DateTime?
+  expectedDeliveryDate DateTime?
+  paymentTermsDays     Int              @default(0)
+  subtotal             Decimal          @default(0) @db.Decimal(14, 2)
+  discountTotal        Decimal          @default(0) @db.Decimal(14, 2)
+  taxableValue         Decimal          @default(0) @db.Decimal(14, 2)
+  taxAmount            Decimal          @default(0) @db.Decimal(14, 2)
+  roundOff             Decimal          @default(0) @db.Decimal(14, 2)
+  grandTotal           Decimal          @default(0) @db.Decimal(14, 2)
+  notes                String?
+  createdById          String?
+  approvedById         String?
+  approvedAt           DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  lines                SalesOrderLine[]
+  invoices             SalesInvoice[]
+
+  @@index([partyId])
+  @@index([locationId, status])
+}
+
+model SalesOrderLine {
+  id            String      @id @default(cuid())
+  salesOrderId  String
+  salesOrder    SalesOrder  @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  stockObjectId String
+  stockObject   StockObject @relation(fields: [stockObjectId], references: [id])
+  description   String
+  hsnCode       String      @default("7113")
+  quantity      Int         @default(1)
+  grossWeight   Decimal     @db.Decimal(12, 3)
+  netWeight     Decimal     @db.Decimal(12, 3)
+  stoneWeight   Decimal     @default(0) @db.Decimal(12, 3)
+  purity        String
+  fineness      Int
+  metalType     MetalType
+  metalRate     Decimal     @db.Decimal(14, 2)
+  metalValue    Decimal     @db.Decimal(14, 2)
+  makingCharge  Decimal     @db.Decimal(14, 2)
+  wastageAmount Decimal     @default(0) @db.Decimal(14, 2)
+  stoneValue    Decimal     @default(0) @db.Decimal(14, 2)
+  otherCharges  Decimal     @default(0) @db.Decimal(14, 2)
+  discount      Decimal     @default(0) @db.Decimal(14, 2)
+  taxableValue  Decimal     @db.Decimal(14, 2)
+  cgstRate      Decimal     @default(0) @db.Decimal(5, 2)
+  cgstAmount    Decimal     @default(0) @db.Decimal(14, 2)
+  sgstRate      Decimal     @default(0) @db.Decimal(5, 2)
+  sgstAmount    Decimal     @default(0) @db.Decimal(14, 2)
+  igstRate      Decimal     @default(0) @db.Decimal(5, 2)
+  igstAmount    Decimal     @default(0) @db.Decimal(14, 2)
+  lineTotal     Decimal     @db.Decimal(14, 2)
+  costBasis     Decimal     @default(0) @db.Decimal(14, 2)
+
+  @@index([salesOrderId])
+  @@index([stockObjectId])
+}
+
+model SalesInvoice {
+  id            String             @id @default(cuid())
+  invoiceNo     String             @unique
+  channel       SalesChannel       @default(RETAIL)
+  locationId    String
+  location      Location           @relation(fields: [locationId], references: [id])
+  partyId       String?
+  party         Party?             @relation(fields: [partyId], references: [id])
+  customerName  String?
+  customerPhone String?
+  salesOrderId  String?
+  salesOrder    SalesOrder?        @relation(fields: [salesOrderId], references: [id])
+  status        InvoiceStatus      @default(ISSUED)
+  businessDate  DateTime
+  issuedAt      DateTime           @default(now())
+  createdById   String?
+  placeOfSupply String?
+  subtotal      Decimal            @default(0) @db.Decimal(14, 2)
+  discountTotal Decimal            @default(0) @db.Decimal(14, 2)
+  taxableValue  Decimal            @default(0) @db.Decimal(14, 2)
+  cgstTotal     Decimal            @default(0) @db.Decimal(14, 2)
+  sgstTotal     Decimal            @default(0) @db.Decimal(14, 2)
+  igstTotal     Decimal            @default(0) @db.Decimal(14, 2)
+  roundOff      Decimal            @default(0) @db.Decimal(14, 2)
+  grandTotal    Decimal            @db.Decimal(14, 2)
+  amountPaid    Decimal            @default(0) @db.Decimal(14, 2)
+  creditTotal   Decimal            @default(0) @db.Decimal(14, 2)
+  notes         String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  lines         SalesInvoiceLine[]
+  payments      Payment[]
+  returns       SalesReturn[]
+
+  @@index([businessDate])
+  @@index([locationId, channel])
+  @@index([partyId])
+}
+
+model SalesInvoiceLine {
+  id            String            @id @default(cuid())
+  invoiceId     String
+  invoice       SalesInvoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  stockObjectId String
+  stockObject   StockObject       @relation(fields: [stockObjectId], references: [id])
+  description   String
+  hsnCode       String            @default("7113")
+  quantity      Int               @default(1)
+  returnedQty   Int               @default(0)
+  grossWeight   Decimal           @db.Decimal(12, 3)
+  netWeight     Decimal           @db.Decimal(12, 3)
+  stoneWeight   Decimal           @default(0) @db.Decimal(12, 3)
+  purity        String
+  fineness      Int
+  metalType     MetalType
+  metalRate     Decimal           @db.Decimal(14, 2)
+  metalValue    Decimal           @db.Decimal(14, 2)
+  makingCharge  Decimal           @db.Decimal(14, 2)
+  wastageAmount Decimal           @default(0) @db.Decimal(14, 2)
+  stoneValue    Decimal           @default(0) @db.Decimal(14, 2)
+  otherCharges  Decimal           @default(0) @db.Decimal(14, 2)
+  discount      Decimal           @default(0) @db.Decimal(14, 2)
+  taxableValue  Decimal           @db.Decimal(14, 2)
+  cgstRate      Decimal           @default(0) @db.Decimal(5, 2)
+  cgstAmount    Decimal           @default(0) @db.Decimal(14, 2)
+  sgstRate      Decimal           @default(0) @db.Decimal(5, 2)
+  sgstAmount    Decimal           @default(0) @db.Decimal(14, 2)
+  igstRate      Decimal           @default(0) @db.Decimal(5, 2)
+  igstAmount    Decimal           @default(0) @db.Decimal(14, 2)
+  lineTotal     Decimal           @db.Decimal(14, 2)
+  costBasis     Decimal           @default(0) @db.Decimal(14, 2)
+  returnLines   SalesReturnLine[]
+
+  @@index([invoiceId])
+  @@index([stockObjectId])
+}
+
+model SalesReturn {
+  id          String            @id @default(cuid())
+  returnNo    String            @unique
+  invoiceId   String
+  invoice     SalesInvoice      @relation(fields: [invoiceId], references: [id])
+  locationId  String
+  location    Location          @relation(fields: [locationId], references: [id])
+  reason      String?
+  totalAmount Decimal           @db.Decimal(14, 2)
+  restock     Boolean           @default(false)
+  createdById String?
+  createdAt   DateTime          @default(now())
+  lines       SalesReturnLine[]
+
+  @@index([invoiceId])
+}
+
+model SalesReturnLine {
+  id            String           @id @default(cuid())
+  returnId      String
+  salesReturn   SalesReturn      @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  invoiceLineId String
+  invoiceLine   SalesInvoiceLine @relation(fields: [invoiceLineId], references: [id])
+  stockObjectId String
+  stockObject   StockObject      @relation(fields: [stockObjectId], references: [id])
+  quantity      Int              @default(1)
+  amount        Decimal          @db.Decimal(14, 2)
+}
+
+// ───────────────────────────── Finance ─────────────────────────────
+
+model Payment {
+  id              String         @id @default(cuid())
+  paymentNo       String         @unique
+  type            PaymentType
+  partyId         String
+  party           Party          @relation(fields: [partyId], references: [id])
+  locationId      String
+  location        Location       @relation(fields: [locationId], references: [id])
+  invoiceId       String?
+  invoice         SalesInvoice?  @relation(fields: [invoiceId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  amount          Decimal        @db.Decimal(14, 2)
+  method          PaymentMethod
+  reference       String?
+  paymentDate     DateTime       @default(now())
+  notes           String?
+  status          PaymentStatus  @default(COMPLETED)
+  createdById     String?
+  createdAt       DateTime       @default(now())
+
+  @@index([partyId])
+  @@index([paymentDate])
+  @@index([invoiceId])
+}
+
+// ───────────────────────────── Audit ─────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  locationId String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}

@@ -1,0 +1,253 @@
+/** Permission catalogue and seed role templates. Kept free of DB imports so it can be shared with seeds and tests. */
+
+export interface PermissionDefinition {
+  key: string;
+  description: string;
+}
+
+export const PERMISSIONS: PermissionDefinition[] = [
+  { key: "dashboard.view", description: "View executive and branch dashboards" },
+  { key: "inventory.view", description: "View pieces, lots and stock history" },
+  { key: "inventory.create", description: "Add new stock through receiving or opening" },
+  { key: "inventory.edit", description: "Edit item details, tags and classifications" },
+  { key: "inventory.adjust", description: "Post approved stock adjustments and write-offs" },
+  { key: "inventory.cost", description: "See purchase cost, margin and stock value at cost" },
+  { key: "inventory.export", description: "Export inventory data" },
+  { key: "category.manage", description: "Manage categories, designs and variants" },
+  { key: "purchase.view", description: "View purchase orders, GRNs and supplier dues" },
+  { key: "purchase.create", description: "Create purchase orders" },
+  { key: "purchase.approve", description: "Approve purchase orders" },
+  { key: "purchase.receive", description: "Post goods receipts into stock" },
+  { key: "transfer.view", description: "View stock transfers" },
+  { key: "transfer.create", description: "Request stock transfers" },
+  { key: "transfer.approve", description: "Approve and allocate stock transfers" },
+  { key: "transfer.dispatch", description: "Dispatch allocated transfers" },
+  { key: "transfer.receive", description: "Receive transfers and record variances" },
+  { key: "pos.use", description: "Operate the retail point of sale" },
+  { key: "sales.view", description: "View invoices and sales history" },
+  { key: "sales.create", description: "Create retail invoices" },
+  { key: "sales.discount", description: "Grant discounts beyond the standard allowance" },
+  { key: "sales.return", description: "Process sales returns and credit notes" },
+  { key: "sales.export", description: "Export sales data" },
+  { key: "wholesale.view", description: "View wholesale quotes, orders and dealer terms" },
+  { key: "wholesale.create", description: "Create wholesale quotations and orders" },
+  { key: "wholesale.approve", description: "Confirm wholesale orders and credit overrides" },
+  { key: "wholesale.dispatch", description: "Dispatch wholesale orders and raise invoices" },
+  { key: "party.view", description: "View customers, dealers and suppliers" },
+  { key: "party.manage", description: "Create and edit parties" },
+  { key: "finance.view", description: "View receivables, payables and payments" },
+  { key: "finance.payment", description: "Record and allocate payments" },
+  { key: "finance.export", description: "Export financial data" },
+  { key: "report.view", description: "View reports" },
+  { key: "report.export", description: "Export reports to Excel and PDF" },
+  { key: "settings.manage", description: "Manage branches, organisation settings and catalog" },
+  { key: "users.manage", description: "Manage users, roles and location access" },
+  { key: "rates.manage", description: "Update metal rates" },
+  { key: "audit.view", description: "View the audit trail" },
+];
+
+export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
+
+export interface RoleTemplate {
+  name: string;
+  slug: string;
+  description: string;
+  permissions: string[] | "*";
+  allLocations: boolean;
+}
+
+const warehouse = [
+  "dashboard.view",
+  "inventory.view",
+  "inventory.create",
+  "inventory.edit",
+  "inventory.adjust",
+  "inventory.cost",
+  "inventory.export",
+  "purchase.view",
+  "purchase.receive",
+  "transfer.view",
+  "transfer.create",
+  "transfer.approve",
+  "transfer.dispatch",
+  "transfer.receive",
+  "party.view",
+  "report.view",
+  "report.export",
+];
+
+export const ROLE_TEMPLATES: RoleTemplate[] = [
+  {
+    name: "Super Admin",
+    slug: "super_admin",
+    description: "Unrestricted system access for setup and recovery.",
+    permissions: "*",
+    allLocations: true,
+  },
+  {
+    name: "Owner / CEO",
+    slug: "owner",
+    description: "Full visibility and approval authority across all locations.",
+    permissions: "*",
+    allLocations: true,
+  },
+  {
+    name: "Central Warehouse Manager",
+    slug: "warehouse_manager",
+    description: "Runs receiving, warehouse stock, allocation and dispatch.",
+    permissions: warehouse,
+    allLocations: false,
+  },
+  {
+    name: "Branch Manager",
+    slug: "branch_manager",
+    description: "Runs branch stock, sales, local purchasing and approvals.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "inventory.create",
+      "inventory.edit",
+      "inventory.adjust",
+      "inventory.cost",
+      "inventory.export",
+      "purchase.view",
+      "purchase.create",
+      "purchase.receive",
+      "transfer.view",
+      "transfer.create",
+      "transfer.approve",
+      "transfer.receive",
+      "pos.use",
+      "sales.view",
+      "sales.create",
+      "sales.discount",
+      "sales.return",
+      "sales.export",
+      "wholesale.view",
+      "wholesale.create",
+      "wholesale.approve",
+      "wholesale.dispatch",
+      "party.view",
+      "party.manage",
+      "finance.view",
+      "finance.payment",
+      "report.view",
+      "report.export",
+      "audit.view",
+    ],
+    allLocations: false,
+  },
+  {
+    name: "Inventory Manager",
+    slug: "inventory_manager",
+    description: "Owns catalog, stock accuracy, counts and inter-branch movement.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "inventory.create",
+      "inventory.edit",
+      "inventory.adjust",
+      "inventory.cost",
+      "inventory.export",
+      "category.manage",
+      "purchase.view",
+      "purchase.create",
+      "purchase.receive",
+      "transfer.view",
+      "transfer.create",
+      "transfer.approve",
+      "transfer.dispatch",
+      "transfer.receive",
+      "party.view",
+      "report.view",
+      "report.export",
+    ],
+    allLocations: true,
+  },
+  {
+    name: "Retail Sales Executive",
+    slug: "retail_sales",
+    description: "Serves customers at the retail counter using POS.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "pos.use",
+      "sales.view",
+      "sales.create",
+      "party.view",
+      "party.manage",
+    ],
+    allLocations: false,
+  },
+  {
+    name: "Wholesale Sales Executive",
+    slug: "wholesale_sales",
+    description: "Manages dealer relationships, quotations and wholesale orders.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "sales.view",
+      "wholesale.view",
+      "wholesale.create",
+      "party.view",
+      "party.manage",
+      "finance.view",
+      "report.view",
+    ],
+    allLocations: false,
+  },
+  {
+    name: "Accountant",
+    slug: "accountant",
+    description: "Handles receipts, payments, dues and financial reporting.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "inventory.cost",
+      "inventory.export",
+      "purchase.view",
+      "sales.view",
+      "sales.export",
+      "wholesale.view",
+      "party.view",
+      "finance.view",
+      "finance.payment",
+      "finance.export",
+      "report.view",
+      "report.export",
+      "audit.view",
+    ],
+    allLocations: true,
+  },
+  {
+    name: "Purchase Manager",
+    slug: "purchase_manager",
+    description: "Owns supplier relationships, purchase orders and receiving.",
+    permissions: [
+      "dashboard.view",
+      "inventory.view",
+      "inventory.cost",
+      "purchase.view",
+      "purchase.create",
+      "purchase.approve",
+      "purchase.receive",
+      "party.view",
+      "party.manage",
+      "transfer.view",
+      "transfer.create",
+      "rates.manage",
+      "report.view",
+      "report.export",
+    ],
+    allLocations: true,
+  },
+];
+
+export function permissionsForRole(roleSlug: string) {
+  const role = ROLE_TEMPLATES.find((r) => r.slug === roleSlug);
+  if (!role) return [] as string[];
+  return role.permissions === "*" ? PERMISSION_KEYS : role.permissions;
+}
+
+/** Discount above this percentage needs the sales.discount permission. */
+export const DISCOUNT_ALLOWANCE_PCT = 5;
