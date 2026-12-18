@@ -56,111 +56,138 @@ describe.skipIf(!dbUp)("stock ledger (PostgreSQL)", () => {
   });
 
   it("moves a serialized piece between buckets and rejects negative stock and double states", async () => {
-    const available = await prisma.stockBalance.findFirst({
-      where: { bucket: "AVAILABLE", quantity: { gt: 0 }, stockObject: { kind: "PIECE" } },
-      orderBy: { updatedAt: "asc" },
-    });
-    expect(available).not.toBeNull();
-    if (!available) return;
+    const [location, variant] = await Promise.all([
+      prisma.location.findFirst({ orderBy: [{ isPrimary: "desc" }, { code: "asc" }] }),
+      prisma.productVariant.findFirst({ orderBy: { sku: "asc" } }),
+    ]);
+    expect(location).not.toBeNull();
+    expect(variant).not.toBeNull();
+    if (!location || !variant) return;
 
-    const { stockObjectId, locationId } = available;
-    const key = { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "RESERVED" as const } };
-
-    let availableAfter: unknown = "not checked";
+    const netWeight = "5.000";
+    const fineWeight = "4.580";
+    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let stockObjectId = "";
     let reservedQty: string | null = null;
-    let oversellMessage = "";
-    let doubleStateMessage = "";
+    let availableAfter: unknown = "not checked";
 
-    try {
-      await prisma.$transaction(async (tx) => {
-        const before = await tx.stockBalance.findUnique({
-          where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "AVAILABLE" } },
-        });
-        expect(before?.quantity.toString()).toBe("1");
+    const attempt = prisma.$transaction(async (tx) => {
+      // A temporary piece that only exists inside this transaction — everything rolls back at the end.
+      const object = await tx.stockObject.create({
+        data: {
+          kind: "PIECE",
+          item: {
+            create: {
+              itemCode: `TST-${tag}`,
+              barcode: `TSTB-${tag}`,
+              variantId: variant.id,
+              metalType: variant.metalType,
+              purity: variant.purity,
+              fineness: variant.fineness,
+              grossWeight: netWeight,
+              netWeight,
+              acquiredAt: new Date(),
+            },
+          },
+        },
+        select: { id: true },
+      });
+      stockObjectId = object.id;
+      const locationId = location.id;
 
-        const movement = await postMovement(tx, {
+      const opening = await postMovement(tx, {
+        type: "OPENING",
+        businessDate: new Date(),
+        referenceType: "TEST",
+        notes: "ledger test — rolled back",
+        lines: [
+          {
+            stockObjectId,
+            locationId,
+            bucket: "AVAILABLE",
+            quantityDelta: 1,
+            netWeightDelta: netWeight,
+            fineWeightDelta: fineWeight,
+          },
+        ],
+      });
+      expect(opening.movementNo).toMatch(/^MV-/);
+
+      const before = await tx.stockBalance.findUnique({
+        where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "AVAILABLE" } },
+      });
+      expect(before?.quantity.toString()).toBe("1");
+      expect(before?.netWeight.toFixed(3)).toBe(netWeight);
+
+      const movement = await postMovement(tx, {
+        type: "ADJUSTMENT",
+        businessDate: new Date(),
+        referenceType: "TEST",
+        notes: "ledger test — rolled back",
+        lines: internalLines({
+          stockObjectId,
+          locationId,
+          fromBucket: "AVAILABLE",
+          toBucket: "RESERVED",
+          quantity: 1,
+          netWeight,
+          fineWeight,
+        }),
+      });
+      expect(movement.movementNo).toMatch(/^MV-/);
+
+      availableAfter = await tx.stockBalance.findUnique({
+        where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "AVAILABLE" } },
+      });
+      const reserved = await tx.stockBalance.findUnique({
+        where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "RESERVED" } },
+      });
+      reservedQty = reserved?.quantity.toString() ?? null;
+      expect(reserved?.netWeight.toFixed(3)).toBe(netWeight);
+      expect(reserved?.fineWeight.toFixed(3)).toBe(fineWeight);
+
+      const lines = await tx.stockMovementLine.count({ where: { movementId: movement.id } });
+      expect(lines).toBe(2);
+
+      // Selling from an empty bucket must be refused before any balance is written.
+      await expect(
+        postMovement(tx, {
+          type: "SALE",
+          businessDate: new Date(),
+          referenceType: "TEST",
+          lines: [
+            {
+              stockObjectId,
+              locationId,
+              bucket: "AVAILABLE",
+              quantityDelta: -1,
+              netWeightDelta: netWeight,
+            },
+          ],
+        }),
+      ).rejects.toThrow(/Insufficient available stock/);
+
+      // Putting the same serialized piece into a second bucket without removing the first must fail.
+      await expect(
+        postMovement(tx, {
           type: "ADJUSTMENT",
           businessDate: new Date(),
           referenceType: "TEST",
-          notes: "ledger test — rolled back",
-          lines: internalLines({
-            stockObjectId,
-            locationId,
-            fromBucket: "AVAILABLE",
-            toBucket: "RESERVED",
-            quantity: 1,
-            netWeight: before!.netWeight.toString(),
-            fineWeight: before!.fineWeight.toString(),
-          }),
-        });
-        expect(movement.movementNo).toMatch(/^MV-/);
+          lines: [{ stockObjectId, locationId, bucket: "DAMAGED", quantityDelta: 1, netWeightDelta: netWeight }],
+        }),
+      ).rejects.toThrow(/more than one stock state/);
 
-        availableAfter = await tx.stockBalance.findUnique({
-          where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "AVAILABLE" } },
-        });
-        const reserved = await tx.stockBalance.findUnique({ where: key });
-        reservedQty = reserved?.quantity.toString() ?? null;
-        expect(reserved?.netWeight.toString()).toBe(before!.netWeight.toString());
-        expect(reserved?.fineWeight.toString()).toBe(before!.fineWeight.toString());
-
-        const lines = await tx.stockMovementLine.count({ where: { movementId: movement.id } });
-        expect(lines).toBe(2);
-
-        // Selling from an empty bucket must be refused before any balance is written.
-        await expect(
-          postMovement(tx, {
-            type: "SALE",
-            businessDate: new Date(),
-            referenceType: "TEST",
-            lines: [
-              {
-                stockObjectId,
-                locationId,
-                bucket: "AVAILABLE",
-                quantityDelta: -1,
-                netWeightDelta: before!.netWeight.negated().toString(),
-              },
-            ],
-          }),
-        ).rejects.toThrow(/Insufficient available stock/);
-        doubleStateMessage = "not thrown";
-
-        // Putting the same serialized piece into a second bucket without removing the first must fail.
-        await expect(
-          postMovement(tx, {
-            type: "ADJUSTMENT",
-            businessDate: new Date(),
-            referenceType: "TEST",
-            lines: [{ stockObjectId, locationId, bucket: "DAMAGED", quantityDelta: 1, netWeightDelta: before!.netWeight.toString() }],
-          }),
-        ).rejects.toThrow(/more than one stock state/);
-        doubleStateMessage = "thrown-and-caught-wrong";
-        throw new Rollback();
-      });
-    } catch (error) {
-      if (!(error instanceof Rollback)) {
-        if (error instanceof Error && /Insufficient available stock/.test(error.message)) {
-          oversellMessage = error.message;
-        } else {
-          throw error;
-        }
-      }
-    }
-
-    // If the oversell expectation was the last rejection to bubble, the transaction rolled back cleanly.
-    if (oversellMessage) {
-      expect(oversellMessage).toMatch(/Insufficient available stock/);
-    }
-    expect(doubleStateMessage).toBe("thrown-and-caught-wrong");
-
-    // Everything rolled back — the original balance is untouched.
-    const original = await prisma.stockBalance.findUnique({
-      where: { stockObjectId_locationId_bucket: { stockObjectId, locationId, bucket: "AVAILABLE" } },
+      throw new Rollback();
     });
-    expect(original?.quantity.toString()).toBe("1");
-    expect(await prisma.stockBalance.findUnique({ where: key })).toBeNull();
+
+    await expect(attempt).rejects.toThrow(Rollback);
+
+    // The rolled-back transaction left no trace: bucket move was observed mid-flight, nothing persisted after.
     expect(availableAfter).toBeNull();
     expect(reservedQty).toBe("1");
+    expect(await prisma.stockObject.findUnique({ where: { id: stockObjectId } })).toBeNull();
+    expect(await prisma.stockBalance.count({ where: { stockObjectId } })).toBe(0);
+    expect(await prisma.stockMovement.count({ where: { referenceType: "TEST" } })).toBe(0);
   });
 
   it("leaves no ledger drift after the rolled-back test", async () => {

@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:bootstrap": "tsx prisma/bootstrap.ts",
+    "db:setup": "prisma db push && tsx prisma/bootstrap.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {

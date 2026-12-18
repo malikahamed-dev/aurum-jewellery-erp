@@ -32,7 +32,7 @@ Permissions are enforced on the server for every page and every server action. R
 
 ## Getting started
 
-**Prerequisites:** Node.js 20.12+ (developed and tested on Node 24.18), npm. No external PostgreSQL service is required for local development — the project runs a real PostgreSQL server from the `embedded-postgres` binaries. Docker is optional.
+**Prerequisites:** Node.js 20.12+ (developed and tested on Node 24.18), npm. No external PostgreSQL service is required for local development — the project runs a real PostgreSQL server from the `embedded-postgres` binaries.
 
 ```bash
 npm install
@@ -41,9 +41,8 @@ npm install
 #    Keep this terminal open; it initialises .pgdata on first run.
 npx tsx scripts/pg.ts
 
-# 2. In a second terminal: create the schema and seed realistic demo data
-npm run db:push
-npm run db:seed
+# 2. In a second terminal: create the schema and bootstrap a clean workspace
+npm run db:setup
 
 # 3. Run the app
 npm run dev
@@ -53,26 +52,18 @@ Open <http://localhost:3000>. `.env.example` documents the variables; the checke
 
 To use your own PostgreSQL instead, point `DATABASE_URL` in `.env` at it and skip step 1.
 
-### Optional: Docker
+### First sign-in
 
-`Dockerfile` and `docker-compose.yml` are included as a starting point for a containerised deployment (`postgres:17` plus the Next.js app; the schema is pushed on boot with `prisma db push`). They have not been run in this workspace because Docker was not available here. For a production launch, use `prisma migrate deploy` with checked-in migrations instead of `db push`, and seed data separately (`npm run db:seed`).
+`npm run db:bootstrap` prepares the minimum needed to operate — permissions and roles, the owner account, four business locations, the product catalogue (categories, designs and variants), the opening metal rate card and the system "Walk-in Customer" record. It creates **no demo parties, stock, invoices, orders or payments**.
 
-### Demo accounts
+| Field | Default |
+| --- | --- |
+| Work email | `owner@aurum.local` |
+| Password | `Aurum@2026` |
 
-Password for every demo account: **`Aurum@2026`**
+Override the defaults on a fresh bootstrap with `OWNER_NAME`, `OWNER_EMAIL` and `OWNER_PASSWORD`. Bootstrap is idempotent: it updates roles, locations and catalogue without duplicating them, and never overwrites an existing owner account or published rates.
 
-| Email | Role | Locations |
-| --- | --- | --- |
-| `owner@aurum.local` | Owner / CEO | All (defaults to consolidated view) |
-| `accounts@aurum.local` | Accountant | All |
-| `purchase@aurum.local` | Purchase Manager | All |
-| `warehouse@aurum.local` | Central Warehouse Manager | Central Warehouse, Jaipur |
-| `branch@aurum.local` | Branch Manager | Johari Bazaar Flagship, Jaipur |
-| `cashier@aurum.local` | Retail Sales Executive | Johari Bazaar Flagship, Jaipur |
-| `wholesale@aurum.local` | Wholesale Sales Executive | Mumbai, Ahmedabad |
-| `ahmedabad@aurum.local` | Branch Manager | Ahmedabad |
-
-The seed creates ~60 days of trading history: 4 locations, 350+ serialized pieces, bullion and stone lots, retail and wholesale invoices, payments, transfers, purchase orders and goods receipts. Every stock movement and trading document goes through the same services and ledger the UI uses.
+From an empty workspace you can start trading immediately: publish today's rates in **Settings**, add parties in **Parties**, order stock from suppliers in **Purchasing** (or create a manual adjustment), transfer pieces between locations, and bill customers in **POS** or **Wholesale**.
 
 ### Scripts
 
@@ -83,9 +74,11 @@ The seed creates ~60 days of trading history: 4 locations, 350+ serialized piece
 | `npm run lint` | TypeScript check (`tsc --noEmit`) |
 | `npm test` | Vitest unit + ledger integration tests |
 | `npm run db:push` | Push `prisma/schema.prisma` to the database |
-| `npm run db:seed` | Reset and seed demo data |
+| `npm run db:bootstrap` | Prepare a clean workspace (roles, owner, locations, catalogue, opening rates) |
+| `npm run db:setup` | `db:push` followed by `db:bootstrap` |
+| `npm run db:studio` | Open Prisma Studio |
 | `npx tsx scripts/pg.ts` | Start the embedded local PostgreSQL |
-| `npx tsx scripts/smoke.ts` | Hit every route (and each Excel export) with an owner session while the dev server is running |
+| `npx tsx scripts/smoke.ts` | Hit every page and Excel export with an owner session while the dev server is running |
 
 ---
 
@@ -94,7 +87,8 @@ The seed creates ~60 days of trading history: 4 locations, 350+ serialized piece
 ```
 prisma/
   schema.prisma        Data model and enums (source of truth)
-  seed.ts / seed-*.ts  Deterministic 60-day demo history through the real services
+  bootstrap.ts         Idempotent first-run setup (roles, owner, locations, catalogue, rates)
+  catalog.ts           Reference catalogue: categories, designs, locations, opening rates
 scripts/
   pg.ts                Embedded PostgreSQL runner
   smoke.ts             Route smoke test
@@ -139,7 +133,7 @@ tests/                 Pricing, permissions/navigation and ledger tests
 
 ### Tax configuration — read this before using real data
 
-The workspace ships with a **demonstration GST configuration**: a default **3%** rate split as **CGST 1.5% + SGST 1.5%** for intra-state supplies and **IGST 3%** for inter-state supplies, with HSN defaulting to `7113`. Each category stores its own `gstRate` and `hsnCode`, and each invoice line records the rates and amounts applied.
+The workspace ships with **starter GST defaults**: a default **3%** rate split as **CGST 1.5% + SGST 1.5%** for intra-state supplies and **IGST 3%** for inter-state supplies, with HSN defaulting to `7113`. Each category stores its own `gstRate` and `hsnCode`, and each invoice line records the rates and amounts applied.
 
 These defaults are not tax advice. Confirm the applicable GST rates, HSN classifications, place-of-supply rules and rounding conventions with a qualified tax advisor before issuing live invoices or filing returns.
 
@@ -157,6 +151,6 @@ npm test
 
 - `tests/pricing.test.ts` — pricing engine, GST split, discounts, rounding, invoice totals.
 - `tests/permissions.test.ts` — permission catalogue, role templates, UI navigation gating.
-- `tests/ledger.test.ts` — `internalLines` plus database-backed tests that post a real movement, verify bucket moves, reject negative stock and double-state pieces inside a transaction that is rolled back. The database tests run when PostgreSQL is reachable and are skipped otherwise; reconciliation against the whole ledger is asserted too.
+- `tests/ledger.test.ts` — `internalLines` plus database-backed tests that create a temporary piece inside a transaction, post real movements, verify bucket moves, reject negative stock and double-state pieces, and roll everything back. The database tests run when PostgreSQL is reachable and are skipped otherwise; reconciliation against the whole ledger is asserted too.
 
-For an end-to-end pass, start PostgreSQL and `npm run dev`, then run `npx tsx scripts/smoke.ts` (set `DATABASE_URL` or rely on `.env`). It signs in as the owner by creating a temporary session, requests every page and export, and removes the session afterwards.
+For a quick end-to-end pass, start PostgreSQL and `npm run dev`, then run `npx tsx scripts/smoke.ts`. It signs in as the owner with a temporary session, requests every page and export (plus detail pages for any records that exist), and removes the session afterwards.

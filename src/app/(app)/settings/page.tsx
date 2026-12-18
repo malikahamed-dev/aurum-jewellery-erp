@@ -366,7 +366,7 @@ export default async function SettingsPage() {
                 </p>
               </div>
               <p>
-                These are demonstration defaults, not tax advice. Confirm the applicable rates, HSN classifications and place-of-supply rules for your business with a qualified tax advisor before issuing live invoices or filing returns.
+                These are starter defaults, not tax advice. Confirm the applicable rates, HSN classifications and place-of-supply rules for your business with a qualified tax advisor before issuing live invoices or filing returns.
               </p>
               <p>Each category can carry its own HSN and rate, and every invoice line stores the rates and amounts it was billed at.</p>
             </CardBody>
@@ -414,7 +414,7 @@ export default async function SettingsPage() {
             <Users className="mt-0.5 size-3.5 shrink-0 text-brass-deep" />
             <span>
               {activeUsers > 0 ? `${activeUsers} active team member${activeUsers === 1 ? "" : "s"} across ${locations.length} location${locations.length === 1 ? "" : "s"}. ` : ""}
-              Role and permission changes are managed in the database seed and every privileged action is written to the audit trail.
+              Role templates and permissions live in the permission catalogue (`src/lib/permissions.ts`) and every privileged action is written to the audit trail.
             </span>
           </div>
         </div>

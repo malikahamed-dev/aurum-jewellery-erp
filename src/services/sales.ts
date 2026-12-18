@@ -117,7 +117,7 @@ function rateUsed(item: PricedItem, ratePerGram: string) {
 
 async function resolveWalkIn(tx: Tx) {
   const party = await tx.party.findFirst({ where: { name: "Walk-in Customer" } });
-  if (!party) throw new Error("Walk-in customer record is missing. Re-run the database seed.");
+  if (!party) throw new Error("Walk-in customer record is missing. Run `npm run db:bootstrap` to restore it.");
   return party;
 }
 
@@ -887,5 +887,5 @@ async function prismaTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return prisma.$transaction(fn, { maxWait: 10_000, timeout: 20_000 });
 }
 
-// Re-exported for pages and seeds that need consistent rounding helpers.
+// Re-exported for pages that need consistent rounding helpers.
 export { round2, round3 };

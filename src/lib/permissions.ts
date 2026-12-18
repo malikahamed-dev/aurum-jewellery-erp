@@ -1,4 +1,4 @@
-/** Permission catalogue and seed role templates. Kept free of DB imports so it can be shared with seeds and tests. */
+/** Permission catalogue and role templates. Kept free of DB imports so it can be shared with bootstrap and tests. */
 
 export interface PermissionDefinition {
   key: string;

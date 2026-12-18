@@ -1,9 +1,12 @@
-/** Static reference data for the Aurum development seed. */
+/**
+ * Aurum reference catalogue: categories, designs, locations and opening metal rates.
+ * Used by prisma/bootstrap.ts to prepare a fresh workspace. No demo transactions live here.
+ */
 
-export type SeedMetal = "GOLD" | "SILVER" | "PLATINUM";
-export type SeedMaking = "PERCENT" | "PER_GRAM" | "FLAT";
+export type CatalogMetal = "GOLD" | "SILVER" | "PLATINUM";
+export type CatalogMaking = "PERCENT" | "PER_GRAM" | "FLAT";
 
-export interface SeedStone {
+export interface CatalogStone {
   stoneType: string;
   caratMin: number;
   caratMax: number;
@@ -13,35 +16,35 @@ export interface SeedStone {
   cut?: string;
 }
 
-export interface SeedVariant {
+export interface CatalogVariant {
   sku: string;
-  metalType: SeedMetal;
+  metalType: CatalogMetal;
   purity: string;
   fineness: number;
   size?: string;
   stoneSummary?: string;
-  makingType: SeedMaking;
+  makingType: CatalogMaking;
   makingValue: string;
   wastagePct: string;
   reorderLevel: number;
   netMin: number;
   netMax: number;
-  stones?: SeedStone[];
+  stones?: CatalogStone[];
   /** Relative turnover: light pieces sell often, heavy pieces move through wholesale. */
   pace: "fast" | "medium" | "slow";
 }
 
-export interface SeedDesign {
+export interface CatalogDesign {
   code: string;
   name: string;
   category: string;
   collection: string;
   description: string;
   imageKey: string;
-  variants: SeedVariant[];
+  variants: CatalogVariant[];
 }
 
-export const SEED_CATEGORIES = [
+export const CATEGORIES = [
   { name: "Rings", slug: "rings", hsnCode: "7113", gstRate: "3", description: "Solitaires, bands and statement rings in gold and kundan." },
   { name: "Necklaces", slug: "necklaces", hsnCode: "7113", gstRate: "3", description: "Bridal haars, polki sets and diamond line necklaces." },
   { name: "Earrings", slug: "earrings", hsnCode: "7113", gstRate: "3", description: "Jhumkas, chandbalis and everyday diamond studs." },
@@ -52,9 +55,9 @@ export const SEED_CATEGORIES = [
   { name: "Silver Articles", slug: "silver-articles", hsnCode: "7114", gstRate: "3", description: "Silver idols, payal and gifting articles." },
 ] as const;
 
-// Tax rates above are a demo configuration (3% GST on jewellery). They are editable in Settings.
+// GST rates here are starter defaults (3% GST on jewellery). Confirm them with your tax advisor.
 
-export const SEED_DESIGNS: SeedDesign[] = [
+export const DESIGNS: CatalogDesign[] = [
   {
     code: "RNG-001",
     name: "Lotus Meenakari Ring",
@@ -532,7 +535,7 @@ export const SEED_DESIGNS: SeedDesign[] = [
   },
 ];
 
-export const SEED_LOCATIONS = [
+export const LOCATIONS = [
   {
     code: "CW",
     name: "Central Warehouse, Jaipur",
@@ -595,307 +598,17 @@ export const SEED_LOCATIONS = [
   },
 ];
 
-export const SEED_USERS = [
-  {
-    name: "Aarav Mehta",
-    email: "owner@aurum.local",
-    role: "owner",
-    designation: "Managing Director",
-    phone: "+91 98290 10101",
-    allLocations: true,
-    locationCodes: [] as string[],
-  },
-  {
-    name: "Rakesh Solanki",
-    email: "warehouse@aurum.local",
-    role: "warehouse_manager",
-    designation: "Warehouse Manager",
-    phone: "+91 98290 10102",
-    allLocations: false,
-    locationCodes: ["CW"],
-  },
-  {
-    name: "Meera Kapoor",
-    email: "branch@aurum.local",
-    role: "branch_manager",
-    designation: "Branch Manager — Johari Bazaar",
-    phone: "+91 98290 10103",
-    allLocations: false,
-    locationCodes: ["JB"],
-  },
-  {
-    name: "Sanya Bhatia",
-    email: "cashier@aurum.local",
-    role: "retail_sales",
-    designation: "Retail Sales Executive",
-    phone: "+91 98290 10104",
-    allLocations: false,
-    locationCodes: ["JB"],
-  },
-  {
-    name: "Kunal Shah",
-    email: "wholesale@aurum.local",
-    role: "wholesale_sales",
-    designation: "Wholesale Executive — Mumbai",
-    phone: "+91 98290 10105",
-    allLocations: false,
-    locationCodes: ["MUM", "AHM"],
-  },
-  {
-    name: "Nikhil Joshi",
-    email: "accounts@aurum.local",
-    role: "accountant",
-    designation: "Head of Accounts",
-    phone: "+91 98290 10106",
-    allLocations: true,
-    locationCodes: [],
-  },
-  {
-    name: "Pooja Rathore",
-    email: "purchase@aurum.local",
-    role: "purchase_manager",
-    designation: "Purchase Manager",
-    phone: "+91 98290 10107",
-    allLocations: true,
-    locationCodes: [],
-  },
-  {
-    name: "Devang Patel",
-    email: "ahmedabad@aurum.local",
-    role: "branch_manager",
-    designation: "Branch Manager — Ahmedabad",
-    phone: "+91 98290 10108",
-    allLocations: false,
-    locationCodes: ["AHM"],
-  },
-] as const;
-
-export interface SeedParty {
-  key: string;
-  type: "INDIVIDUAL" | "BUSINESS";
-  name: string;
-  phone: string;
-  email?: string;
-  gstin?: string;
-  pan?: string;
-  address: string;
-  city: string;
-  state: string;
-  pincode: string;
-  notes?: string;
-  customer?: { creditLimit: string; creditDays: number; notes?: string };
-  dealer?: { firmName: string; priceTier: string; discountPct: string; creditLimit: string; creditDays: number; notes?: string };
-  supplier?: { category: string; paymentTermsDays: number; notes?: string };
-}
-
-export const SEED_PARTIES: SeedParty[] = [
-  {
-    key: "walkin",
-    type: "INDIVIDUAL",
-    name: "Walk-in Customer",
-    phone: "",
-    address: "Counter sales",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302003",
-    notes: "Default counter customer for anonymous retail bills. Always settled in full.",
-    customer: { creditLimit: "0", creditDays: 0 },
-  },
-  {
-    key: "ananya",
-    type: "INDIVIDUAL",
-    name: "Ananya Sharma",
-    phone: "+91 98291 22014",
-    email: "ananya.sharma@example.com",
-    address: "B-14, Prithviraj Road, C-Scheme",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302001",
-    pan: "ABFPS4421K",
-    notes: "Prefers 18K everyday pieces and solitaires. Wedding in the family next quarter.",
-    customer: { creditLimit: "300000", creditDays: 15, notes: "Approved for counter credit up to ₹3,00,000." },
-  },
-  {
-    key: "vikram",
-    type: "INDIVIDUAL",
-    name: "Vikram & Priya Choudhary",
-    phone: "+91 94140 88231",
-    email: "vikram.choudhary@example.com",
-    address: "27, Civil Lines",
-    city: "Ajmer",
-    state: "Rajasthan",
-    pincode: "305001",
-    pan: "AKQPC9087L",
-    notes: "Anniversary purchase — polki choker under discussion.",
-    customer: { creditLimit: "250000", creditDays: 21 },
-  },
-  {
-    key: "kavita",
-    type: "INDIVIDUAL",
-    name: "Kavita Agarwal",
-    phone: "+91 98980 41276",
-    email: "kavita.agarwal@example.com",
-    address: "5, Shanti Niketan, Satellite",
-    city: "Ahmedabad",
-    state: "Gujarat",
-    pincode: "380015",
-    gstin: "",
-    pan: "AKAPA7731R",
-    notes: "NRI family, purchases at Ahmedabad and Jaipur. Records PAN for high-value bills.",
-    customer: { creditLimit: "150000", creditDays: 15 },
-  },
-  {
-    key: "neha",
-    type: "INDIVIDUAL",
-    name: "Dr. Neha Trivedi",
-    phone: "+91 98200 55418",
-    email: "neha.trivedi@example.com",
-    address: "1102, Sea Breeze, Bandra West",
-    city: "Mumbai",
-    state: "Maharashtra",
-    pincode: "400050",
-    pan: "AATPT5120M",
-    notes: "Referred by Shreeji Bullion.",
-    customer: { creditLimit: "100000", creditDays: 10 },
-  },
-  {
-    key: "shreeji",
-    type: "BUSINESS",
-    name: "Shreeji Bullion & Jewels",
-    phone: "+91 98210 33001",
-    email: "accounts@shreejibullion.example",
-    gstin: "27AABCS5521F1Z8",
-    pan: "AABCS5521F",
-    address: "315, Zaveri Bazaar, Kalbadevi",
-    city: "Mumbai",
-    state: "Maharashtra",
-    pincode: "400002",
-    notes: "Key wholesale dealer. Monthly settlement, 30 days.",
-    dealer: {
-      firmName: "Shreeji Bullion & Jewels",
-      priceTier: "KEY_DEALER",
-      discountPct: "7.5",
-      creditLimit: "4000000",
-      creditDays: 30,
-      notes: "Bulk buyer of bridal necklaces and heavy kadas.",
-    },
-  },
-  {
-    key: "rajputana",
-    type: "BUSINESS",
-    name: "Rajputana Gold House",
-    phone: "+91 98290 44002",
-    email: "purchase@rajputanagold.example",
-    gstin: "08AABCR8812G1Z3",
-    pan: "AABCR8812G",
-    address: "Chaura Rasta, Near Tripolia Gate",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302003",
-    notes: "Local dealer with 21-day terms.",
-    dealer: {
-      firmName: "Rajputana Gold House",
-      priceTier: "STANDARD",
-      discountPct: "6.0",
-      creditLimit: "2500000",
-      creditDays: 21,
-    },
-  },
-  {
-    key: "swarnim",
-    type: "BUSINESS",
-    name: "Swarnim Trading Co.",
-    phone: "+91 98980 66003",
-    email: "swarnim.trading@example.com",
-    gstin: "24AABCS3390H1Z1",
-    pan: "AABCS3390H",
-    address: "12, Relief Road, Lal Darwaja",
-    city: "Ahmedabad",
-    state: "Gujarat",
-    pincode: "380001",
-    notes: "Gujarat dealer. Prefers 18K diamond jewellery.",
-    dealer: {
-      firmName: "Swarnim Trading Co.",
-      priceTier: "KEY_DEALER",
-      discountPct: "8.0",
-      creditLimit: "3000000",
-      creditDays: 30,
-    },
-  },
-  {
-    key: "kundan",
-    type: "BUSINESS",
-    name: "Kundan Refiners Pvt Ltd",
-    phone: "+91 14140 55001",
-    email: "sales@kundanrefiners.example",
-    gstin: "08AAECK1122J1Z7",
-    pan: "AAECK1122J",
-    address: "E-41, Sitapura Industrial Area",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302022",
-    notes: "Primary bullion and certified casting supplier.",
-    supplier: { category: "Bullion & castings", paymentTermsDays: 15, notes: "Supplies 22K/18K castings and 995 bullion." },
-  },
-  {
-    key: "surat",
-    type: "BUSINESS",
-    name: "Surat Diamond Supply",
-    phone: "+91 261 400 2210",
-    email: "trade@suratdiamond.example",
-    gstin: "24AADCS7788K1Z5",
-    pan: "AADCS7788K",
-    address: "Borakhada Mahal, Varachha Road",
-    city: "Surat",
-    state: "Gujarat",
-    pincode: "395006",
-    notes: "Certified melee and solitaire parcels on 30-day terms.",
-    supplier: { category: "Diamonds & gemstones", paymentTermsDays: 30 },
-  },
-  {
-    key: "artisan",
-    type: "BUSINESS",
-    name: "Artisan Metal Crafts",
-    phone: "+91 98240 77011",
-    email: "orders@artisanmetalcrafts.example",
-    gstin: "24AAFCA9911M1Z2",
-    pan: "AAFCA9911M",
-    address: "Gondal Road, Bhakti Nagar",
-    city: "Rajkot",
-    state: "Gujarat",
-    pincode: "360002",
-    notes: "Silver articles and findings job-work partner.",
-    supplier: { category: "Silver articles & findings", paymentTermsDays: 30 },
-  },
-  {
-    key: "mmtc",
-    type: "BUSINESS",
-    name: "Rajasthan Bullion Desk",
-    phone: "+91 14140 55009",
-    email: "desk@rajasthanbullion.example",
-    gstin: "08AAECR4409N1Z9",
-    pan: "AAECR4409N",
-    address: "MI Road",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302001",
-    notes: "Spot bullion for metal lot replenishment.",
-    supplier: { category: "Bullion lots", paymentTermsDays: 7 },
-  },
-];
-
-export interface SeedRateSpec {
-  metalType: SeedMetal;
+export interface CatalogRate {
+  metalType: CatalogMetal;
   purity: string;
   fineness: number;
-  base: number;
-  volatility: number;
+  ratePerGram: number;
 }
 
-/** 24K is the anchor; 22K and 18K are derived from it so rates stay internally consistent. */
-export const SEED_RATES: SeedRateSpec[] = [
-  { metalType: "GOLD", purity: "24K", fineness: 999, base: 7820, volatility: 1 },
-  { metalType: "GOLD", purity: "22K", fineness: 916, base: 7170, volatility: 1 },
-  { metalType: "GOLD", purity: "18K", fineness: 750, base: 5870, volatility: 1 },
-  { metalType: "SILVER", purity: "925", fineness: 925, base: 93.2, volatility: 0.55 },
+/** Opening rate card. Publish fresh rates from Settings as market prices move. */
+export const RATES: CatalogRate[] = [
+  { metalType: "GOLD", purity: "24K", fineness: 999, ratePerGram: 8285 },
+  { metalType: "GOLD", purity: "22K", fineness: 916, ratePerGram: 7595 },
+  { metalType: "GOLD", purity: "18K", fineness: 750, ratePerGram: 6220 },
+  { metalType: "SILVER", purity: "925", fineness: 925, ratePerGram: 98.54 },
 ];

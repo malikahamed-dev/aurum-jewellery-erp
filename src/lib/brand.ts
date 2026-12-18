@@ -9,10 +9,3 @@ export const BRAND = {
   currency: "INR",
   timezone: "Asia/Kolkata",
 } as const;
-
-export const DEMO_USERS = [
-  { email: "owner@aurum.local", password: "Aurum@2026", label: "Aarav Mehta", role: "Owner / CEO" },
-  { email: "warehouse@aurum.local", password: "Aurum@2026", label: "Rakesh Solanki", role: "Central Warehouse Manager" },
-  { email: "branch@aurum.local", password: "Aurum@2026", label: "Meera Kapoor", role: "Branch Manager" },
-  { email: "cashier@aurum.local", password: "Aurum@2026", label: "Sanya Bhatia", role: "Retail Sales Executive" },
-] as const;

@@ -4,13 +4,12 @@ import * as React from "react";
 import { useActionState, useState } from "react";
 import { Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
 import { loginAction, type LoginState } from "@/app/actions/auth";
-import { DEMO_USERS } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<LoginState | undefined, FormData>(loginAction, undefined);
-  const [email, setEmail] = useState("owner@aurum.local");
-  const [password, setPassword] = useState("Aurum@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
 
   return (
@@ -30,7 +29,7 @@ export function LoginForm({ next }: { next?: string }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={cn("field h-11", state?.error && "field-error")}
-            placeholder="you@aurum.local"
+            placeholder="you@yourfirm.com"
           />
         </div>
         <div>
@@ -38,7 +37,6 @@ export function LoginForm({ next }: { next?: string }) {
             <label htmlFor="password" className="label">
               Password
             </label>
-            <span className="mb-1.5 text-[0.72rem] text-ink-mute">Demo: Aurum@2026</span>
           </div>
           <div className="relative">
             <input
@@ -79,33 +77,6 @@ export function LoginForm({ next }: { next?: string }) {
           {!pending ? <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /> : null}
         </button>
       </form>
-
-      <div className="mt-7">
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-line" />
-          <span className="text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-ink-mute">Or continue as a demo role</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {DEMO_USERS.map((u) => (
-            <button
-              key={u.email}
-              type="button"
-              onClick={() => {
-                setEmail(u.email);
-                setPassword(u.password);
-              }}
-              className={cn(
-                "rounded-xl border px-3 py-2.5 text-left transition-all",
-                email === u.email ? "border-brass bg-brass-soft/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]" : "border-line bg-surface hover:border-line-strong hover:bg-surface-2",
-              )}
-            >
-              <span className="block font-display text-[0.9rem] font-medium leading-tight text-ink">{u.label}</span>
-              <span className="mt-0.5 block truncate text-[0.68rem] text-ink-mute">{u.role}</span>
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
