@@ -4,6 +4,8 @@ A full-stack ERP for a multi-branch jewellery retail and wholesale business: cen
 
 Built with **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Prisma 6 · PostgreSQL · Decimal.js · ExcelJS · Vitest**.
 
+**Documentation:** the complete architecture, plan, workflow, API, payload and user-guide set lives in [`docs/README.md`](./docs/README.md).
+
 ---
 
 ## What is in the box
@@ -63,7 +65,7 @@ To use your own PostgreSQL instead, point `DATABASE_URL` in `.env` at it and ski
 
 Override the defaults on a fresh bootstrap with `OWNER_NAME`, `OWNER_EMAIL` and `OWNER_PASSWORD`. Bootstrap is idempotent: it updates roles, locations and catalogue without duplicating them, and never overwrites an existing owner account or published rates.
 
-From an empty workspace you can start trading immediately: publish today's rates in **Settings**, add parties in **Parties**, order stock from suppliers in **Purchasing** (or create a manual adjustment), transfer pieces between locations, and bill customers in **POS** or **Wholesale**.
+From an empty workspace you can start trading immediately: publish today's rates in **Settings**, add parties in **Parties**, order stock from suppliers in **Purchasing**, receive goods into stock, transfer pieces between locations, and bill customers in **POS** or **Wholesale**.
 
 ### Scripts
 

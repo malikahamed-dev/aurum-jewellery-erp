@@ -357,7 +357,7 @@ export default async function SettingsPage() {
         {/* Sidebar */}
         <div className="space-y-5">
           <Card>
-            <CardHeader eyebrow="Tax configuration" title="Demo GST settings" />
+            <CardHeader eyebrow="Tax configuration" title="Starter GST settings" />
             <CardBody className="space-y-3 pt-1 text-[0.76rem] leading-relaxed text-ink-soft">
               <div className="flex items-start gap-2.5 rounded-xl border border-ochre-line bg-ochre-soft/40 px-3.5 py-3">
                 <Info className="mt-0.5 size-3.5 shrink-0 text-ochre" />
